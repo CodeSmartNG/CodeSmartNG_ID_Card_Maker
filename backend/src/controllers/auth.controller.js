@@ -3,6 +3,8 @@ import * as authService from '../services/auth.service.js';
 import { env } from '../config/env.js';
 import crypto from 'crypto';
 import { prisma } from '../config/database.js';
+import bcrypt from 'bcryptjs'; 
+
 // import { sendEmail } from '../utils/email.js'; // Uncomment when you have email setup
 
 const REFRESH_COOKIE = 'refreshToken';
@@ -109,6 +111,8 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   res.json({ message: 'If an account with that email exists, a reset link has been sent.' });
 });
 
+
+
 /* ---------- POST /auth/reset-password ---------- */
 export const resetPassword = asyncHandler(async (req, res) => {
   const { token, password } = req.body;
@@ -120,7 +124,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
   const user = await prisma.user.findFirst({
     where: {
       resetPasswordToken: resetTokenHash,
-      resetPasswordExpires: { gt: new Date() }, // 'gt' means 'greater than' (i.e., not expired)
+      resetPasswordExpires: { gt: new Date() },
     },
   });
 
@@ -128,15 +132,14 @@ export const resetPassword = asyncHandler(async (req, res) => {
     return res.status(400).json({ message: 'Password reset token is invalid or has expired.' });
   }
 
-  // 3. Hash the new password (assuming you have a bcrypt helper)
-  const bcrypt = await import('bcryptjs'); // or use your existing hash utility
+  // 3. Hash the new password
   const hashedPassword = await bcrypt.hash(password, 10);
 
   // 4. Update the user's password and clear the reset token
   await prisma.user.update({
     where: { id: user.id },
     data: {
-      password: hashedPassword,
+      passwordHash: hashedPassword, // ✅ CORRECT FIELD NAME
       resetPasswordToken: null,
       resetPasswordExpires: null,
     },
