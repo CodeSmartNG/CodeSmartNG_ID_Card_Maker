@@ -23,6 +23,7 @@ const VerifyCard = lazy(() => import('../pages/VerifyCard'));
 const NotFound = lazy(() => import('../pages/NotFound'));
 const OrganizationProfile = lazy(() => import('../pages/OrganizationProfile'));
 const Staff = lazy(() => import('../pages/Staff'));
+const ForgotPassword = lazy(() => import('../pages/ForgotPassword')); // 👈 Add import
 
 
 /* =========================================================
@@ -80,6 +81,8 @@ export const router = createBrowserRouter([
           { path: '/cards/history', element: wrap(<CardHistory />) },
           { path: '/organization', element: wrap(<OrganizationProfile />) },
           { path: '/staff', element: wrap(<Staff />) },
+           { path: '/forgot-password', element: wrap(<ForgotPassword />) }, 
+           
         ]
       }
     ]
