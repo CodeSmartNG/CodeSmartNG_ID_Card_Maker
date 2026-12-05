@@ -7,20 +7,30 @@ export default function ProtectedRoute() {
   const { user, loading } = useAuth();
   const location = useLocation();
 
-  // Wait for auth bootstrap (checking /auth/me on mount)
   if (loading) {
+    // `index.html` splash is on screen during initial render.
+    // Only show a spinner if auth bootstrap outlasts it.
     return (
-      <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
-        <Spinner />
+      <div className="min-h-screen grid place-items-center bg-gradient-to-br from-slate-50 to-indigo-50/50 font-sans">
+        <div className="flex flex-col items-center gap-4">
+          <Spinner />
+          <p className="text-sm font-semibold text-slate-500 tracking-wide">
+            Verifying your session…
+          </p>
+        </div>
       </div>
     );
   }
 
-  // Not logged in → redirect to /login, remembering where they came from
   if (!user) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
+    return (
+      <Navigate
+        to="/login"
+        state={{ from: location }}
+        replace
+      />
+    );
   }
 
-  // Logged in → render the nested route
   return <Outlet />;
 }
