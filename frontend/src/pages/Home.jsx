@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { BRAND } from '../config/brand';
 
 export default function Home() {
   return (
@@ -7,16 +8,16 @@ export default function Home() {
       {/* ── Sticky Glass Navbar ── */}
       <nav className="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-slate-200/50">
         <div className="flex justify-between items-center px-4 sm:px-6 lg:px-8 py-4 max-w-7xl mx-auto">
-          <div className="flex items-center gap-2">
+          <Link to="/" className="flex items-center gap-2">
             <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center shadow-lg shadow-indigo-500/30">
               <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
               </svg>
             </div>
             <span className="text-2xl font-extrabold tracking-tight">
-              CodeSmart<span className="text-indigo-600">NG</span>
+              Kaventra<span className="text-indigo-600"> Technologies</span>
             </span>
-          </div>
+          </Link>
           <div className="flex gap-3 sm:gap-4 items-center">
             <Link to="/login" className="text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
               Sign In
@@ -194,7 +195,7 @@ export default function Home() {
               <div className="w-6 h-6 bg-indigo-600 rounded flex items-center justify-center">
                 <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" /></svg>
               </div>
-              <span className="text-xl font-extrabold text-white">CodeSmartNG</span>
+              <span className="text-xl font-extrabold text-white">{BRAND.name}</span>
             </div>
             <p className="text-sm max-w-sm mb-6">The easiest way to design, pay for, and issue professional ID cards for your organization in Nigeria.</p>
           </div>
@@ -204,7 +205,7 @@ export default function Home() {
             <ul className="space-y-2 text-sm">
               <li><a href="#" className="hover:text-indigo-400 transition">Features</a></li>
               <li><a href="#" className="hover:text-indigo-400 transition">Pricing</a></li>
-              <li><a href="#" className="hover:text-indigo-400 transition">Verify a Card</a></li>
+              <li><Link to="/verify/12345" className="hover:text-indigo-400 transition">Verify a Card</Link></li>
             </ul>
           </div>
 
@@ -213,13 +214,13 @@ export default function Home() {
             <ul className="space-y-2 text-sm">
               <li><a href="#" className="hover:text-indigo-400 transition">Privacy Policy</a></li>
               <li><a href="#" className="hover:text-indigo-400 transition">Terms of Service</a></li>
-              <li><a href="#" className="hover:text-indigo-400 transition">Contact Support</a></li>
+              <li><a href={`mailto:${BRAND.supportEmail}`} className="hover:text-indigo-400 transition">Contact Support</a></li>
             </ul>
           </div>
         </div>
         
         <div className="max-w-7xl mx-auto mt-12 pt-8 border-t border-slate-800 text-sm text-center">
-          <p>© {new Date().getFullYear()} CodeSmartNG. All rights reserved.</p>
+          <p>© {BRAND.year} {BRAND.name}. All rights reserved.</p>
         </div>
       </footer>
     </div>
