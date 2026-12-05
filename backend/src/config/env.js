@@ -1,4 +1,3 @@
-// backend/src/config/env.js
 import 'dotenv/config';
 import { z } from 'zod';
 
@@ -6,7 +5,6 @@ const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().default(5000),
   
-  // ✅ Accept pooled & direct postgres URLs (Supabase/Neon/Railway)
   DATABASE_URL: z.string().startsWith('postgres', {
     message: 'DATABASE_URL must start with "postgresql://" or "postgres://"',
   }),
@@ -16,10 +14,8 @@ const schema = z.object({
   JWT_ACCESS_EXPIRES: z.string().default('15m'),
   JWT_REFRESH_EXPIRES: z.string().default('7d'),
   
-  // ✅ CLIENT_URL must be valid, and HTTPS in production
   CLIENT_URL: z.string().url(),
   
-  // ✅ Paystack keys — check format
   PAYSTACK_SECRET_KEY: z.string().startsWith('sk_', {
     message: 'PAYSTACK_SECRET_KEY must start with "sk_test_" or "sk_live_"',
   }),
@@ -30,13 +26,14 @@ const schema = z.object({
   STORAGE_KEY: z.string().optional(),
   STORAGE_SECRET: z.string().optional(),
   
+  // ✅ Added Resend
+  RESEND_API_KEY: z.string().optional(),
+
   EMAIL_HOST: z.string().optional(),
   EMAIL_USER: z.string().optional(),
   EMAIL_PASS: z.string().optional(),
 }).superRefine((data, ctx) => {
-  // 🚨 Production-only checks
   if (data.NODE_ENV === 'production') {
-    // Force HTTPS for frontend
     if (!data.CLIENT_URL.startsWith('https://')) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -45,7 +42,6 @@ const schema = z.object({
       });
     }
     
-    // Prevent shipping test keys to production
     if (data.PAYSTACK_SECRET_KEY.startsWith('sk_test_')) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -54,7 +50,6 @@ const schema = z.object({
       });
     }
     
-    // Prevent using local storage in production
     if (data.STORAGE_DRIVER === 'local') {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
