@@ -2,64 +2,50 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import morgan from 'morgan';
+import compression from 'compression';
 import cookieParser from 'cookie-parser';
+import rateLimit from 'express-rate-limit';
 import path from 'path';
+import { randomUUID } from 'crypto';
 import { env } from './config/env.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import routes from './routes/index.js';
 
 export const app = express();
 app.set('trust proxy', 1);
-/* =========================================================
-   1. SECURITY + OBSERVABILITY
-   ========================================================= */
-app.use(helmet());
-app.use(
-  cors({
-    origin: env.CLIENT_URL,
-    credentials: true,
-  })
-);
-app.use(morgan('dev'));
 
-/* =========================================================
-   2. WEBHOOK — MUST BE BEFORE express.json()
-   Paystack needs the RAW body to verify HMAC signature.
-   If express.json() runs first, the signature check will
-   ALWAYS fail (body is already parsed/transformed).
-   ========================================================= */
-app.use(
-  '/api/payments/webhook',
-  express.raw({ type: 'application/json', limit: '1mb' })
-);
+// 1. Security
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+app.use(cors({ origin: env.CLIENT_URL, credentials: true }));
 
-/* =========================================================
-   3. BODY PARSERS (all other routes)
-   ========================================================= */
+// 2. Observability + request context
+app.use((req, _res, next) => { req.id = randomUUID(); next(); });
+morgan.token('id', (req) => req.id);
+app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+
+// 3. Compression
+app.use(compression());
+
+// 4. Webhook FIRST — raw body
+app.use('/api/payments/webhook', express.raw({ type: 'application/json', limit: '1mb' }));
+
+// 5. Parsers
 app.use(cookieParser());
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-/* =========================================================
-   4. STATIC FILES — serve uploaded member photos & card PDFs
-   Without this, uploads return URLs that 404 in the browser.
-   ========================================================= */
-app.use('/uploads', express.static(path.resolve('./uploads')));
+// 6. Rate limiting
+app.use('/api', rateLimit({ windowMs: 15 * 60_000, max: 300 }));
 
-/* =========================================================
-   5. HEALTH CHECK
-   ========================================================= */
-app.get('/health', (_req, res) => {
-  res.json({ ok: true, ts: Date.now(), env: env.NODE_ENV });
-});
+// 7. Static
+app.use('/uploads', express.static(path.resolve('./uploads'), { maxAge: '7d', index: false }));
 
-/* =========================================================
-   6. API ROUTES (mounted exactly once)
-   ========================================================= */
+// 8. Health
+app.get('/health', (_req, res) => res.json({ ok: true, ts: Date.now() }));
+
+// 9. Routes
 app.use('/api', routes);
 
-/* =========================================================
-   7. FALLBACK + ERROR HANDLING (last)
-   ========================================================= */
+// 10. Errors
 app.use(notFound);
 app.use(errorHandler);
