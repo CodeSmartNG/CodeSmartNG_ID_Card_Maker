@@ -17,6 +17,7 @@ export default function OrganizationProfile() {
   });
   
   const [logoFile, setLogoFile] = useState(null);
+  const [logoPreview, setLogoPreview] = useState(user?.organization?.logoUrl || null);
   const [saving, setSaving] = useState(false);
 
   const handleChange = (e) => {
@@ -24,38 +25,62 @@ export default function OrganizationProfile() {
     setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleLogoChange = ({ file }) => {
+  const handleLogoChange = ({ file, previewUrl }) => {
     setLogoFile(file);
+    if (previewUrl) setLogoPreview(previewUrl); // instant preview
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
+    
     try {
-      // 1. Update details
-      const { data } = await api.put('/organizations/me', form);
+      // 1. Convert empty strings to null (prevents Prisma unique constraint crashes)
+      const payload = {
+        name: form.name.trim() || null,
+        email: form.email.trim() || null,
+        phone: form.phone.trim() || null,
+        address: form.address.trim() || null,
+        website: form.website.trim() || null,
+      };
+
+      // 2. Update organization details
+      let updatedOrg = null;
+      const { data } = await api.put('/organizations/me', payload);
+      updatedOrg = data.organization;
       
-      // 2. Upload logo if changed
+      // 3. Upload logo if changed
       if (logoFile) {
         const formData = new FormData();
         formData.append('logo', logoFile);
-        await api.post('/organizations/me/logo', formData, {
-          headers: { 'Content-Type': 'multipart/form-data' }
+        const logoRes = await api.post('/organizations/me/logo', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
         });
+        // Use the LATEST org data (with the new logo)
+        updatedOrg = logoRes.data.organization;
+        setLogoFile(null); // clear pending upload
       }
 
-      // Update context (so the new logo/name shows up everywhere instantly)
-      setUser({ ...user, organization: data.organization });
+      // 4. Update context — use the latest org data (has logo)
+      setUser((prev) => ({ ...prev, organization: updatedOrg }));
       
       toast.success('Organization updated successfully');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to update organization');
+      console.error('Update error:', err.response?.data);
+      
+      // Extract the specific Zod error message (not just the generic 500)
+      const zodErrors = err.response?.data?.errors;
+      const message = zodErrors?.[0]?.message 
+        || err.response?.data?.message 
+        || 'Failed to update organization';
+      
+      toast.error(message);
     } finally {
       setSaving(false);
     }
   };
 
-  const inputClass = "w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition";
+  const inputClass = "w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition disabled:bg-slate-50 disabled:cursor-not-allowed";
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full font-sans">
@@ -73,8 +98,8 @@ export default function OrganizationProfile() {
             <label className="block text-sm font-bold text-slate-700 mb-4">Company Logo</label>
             
             <div className="w-40 h-40 bg-slate-50 border-2 border-dashed border-slate-300 rounded-2xl overflow-hidden flex items-center justify-center mb-4">
-              {user?.organization?.logoUrl ? (
-                <img src={user.organization.logoUrl} alt="Logo" className="w-full h-full object-contain p-2" />
+              {logoPreview ? (
+                <img src={logoPreview} alt="Logo" className="w-full h-full object-contain p-2" />
               ) : (
                 <span className="text-slate-400 font-medium">No Logo</span>
               )}
@@ -94,36 +119,37 @@ export default function OrganizationProfile() {
             
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1">Organization Name</label>
-                <input name="name" value={form.name} onChange={handleChange} disabled={saving} className={inputClass} placeholder="Acme Corporation" />
+                <label htmlFor="org-name" className="block text-sm font-semibold text-slate-700 mb-1">Organization Name</label>
+                <input id="org-name" name="name" value={form.name} onChange={handleChange} disabled={saving} className={inputClass} placeholder="Acme Corporation" />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1">Contact Email</label>
-                <input name="email" type="email" value={form.email} onChange={handleChange} disabled={saving} className={inputClass} placeholder="admin@company.com" />
+                <label htmlFor="org-email" className="block text-sm font-semibold text-slate-700 mb-1">Contact Email</label>
+                <input id="org-email" name="email" type="email" value={form.email} onChange={handleChange} disabled={saving} className={inputClass} placeholder="admin@company.com" />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1">Phone Number</label>
-                <input name="phone" type="tel" value={form.phone} onChange={handleChange} disabled={saving} className={inputClass} placeholder="+2348012345678" />
+                <label htmlFor="org-phone" className="block text-sm font-semibold text-slate-700 mb-1">Phone Number</label>
+                <input id="org-phone" name="phone" type="tel" value={form.phone} onChange={handleChange} disabled={saving} className={inputClass} placeholder="+2348012345678" />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1">Website</label>
-                <input name="website" type="url" value={form.website} onChange={handleChange} disabled={saving} className={inputClass} placeholder="https://company.com" />
+                <label htmlFor="org-website" className="block text-sm font-semibold text-slate-700 mb-1">Website</label>
+                {/* ⚠️ type="text" instead of "url" — backend Zod handles validation */}
+                <input id="org-website" name="website" type="text" value={form.website} onChange={handleChange} disabled={saving} className={inputClass} placeholder="https://company.com" />
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-1">Office Address</label>
-              <textarea name="address" value={form.address} onChange={handleChange} disabled={saving} rows="3" className={`${inputClass} resize-none`} placeholder="123 Main Street, Lagos" />
+              <label htmlFor="org-address" className="block text-sm font-semibold text-slate-700 mb-1">Office Address</label>
+              <textarea id="org-address" name="address" value={form.address} onChange={handleChange} disabled={saving} rows="3" className={`${inputClass} resize-none`} placeholder="123 Main Street, Lagos" />
             </div>
 
             <div className="pt-6 mt-4 border-t border-slate-100 flex justify-end">
               <button 
                 type="submit" 
                 disabled={saving}
-                className="px-8 py-3 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition shadow-sm disabled:opacity-50 flex items-center gap-2"
+                className="px-8 py-3 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
               >
                 {saving ? (
                   <>
