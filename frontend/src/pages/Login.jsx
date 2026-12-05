@@ -38,7 +38,7 @@ export default function Login() {
             </svg>
           </div>
           <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">Welcome Back</h2>
-          <p className="text-slate-500 mt-1 text-sm">Sign in to your CodeSmartNG account</p>
+          <p className="text-slate-500 mt-1 text-sm">Sign in to your Kaventra Technologies account</p>
         </div>
         
         {/* Form */}
