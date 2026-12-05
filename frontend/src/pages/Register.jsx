@@ -1,8 +1,8 @@
-
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
+import { BRAND } from '../config/brand';
 
 export default function Register() {
   const navigate = useNavigate();
@@ -38,7 +38,7 @@ export default function Register() {
             </svg>
           </div>
           <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">Create Account</h2>
-          <p className="text-slate-500 mt-1 text-sm">Start issuing ID cards in minutes.</p>
+          <p className="text-slate-500 mt-1 text-sm">Start issuing ID cards with {BRAND.name} in minutes.</p>
         </div>
         
         {/* Form */}
@@ -88,6 +88,7 @@ export default function Register() {
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
               required
+              minLength={8}
               autoComplete="new-password"
               placeholder="••••••••"
               className="w-full px-4 py-3 rounded-xl border border-slate-300 text-slate-900 bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"
