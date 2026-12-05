@@ -29,3 +29,9 @@ export const refreshSchema = z.object({
     })
     .optional(),
 });
+
+export const forgotPasswordSchema = z.object({
+  body: z.object({
+    email: z.string().email().toLowerCase(),
+  }),
+});
