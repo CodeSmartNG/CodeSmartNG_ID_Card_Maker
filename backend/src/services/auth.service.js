@@ -1,4 +1,4 @@
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs'; // 👈 FIXED: Changed from 'bcrypt' to 'bcryptjs'
 import { createHash } from 'crypto';
 import { prisma } from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
