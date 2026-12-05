@@ -4,8 +4,7 @@ import { env } from '../config/env.js';
 import crypto from 'crypto';
 import { prisma } from '../config/database.js';
 import bcrypt from 'bcryptjs'; 
-
-// import { sendEmail } from '../utils/email.js'; // Uncomment when you have email setup
+import { sendEmail } from '../utils/email.js'; // 👈 UNCOMMENTED THIS
 
 const REFRESH_COOKIE = 'refreshToken';
 
@@ -73,37 +72,41 @@ export const forgotPassword = asyncHandler(async (req, res) => {
 
   const user = await prisma.user.findUnique({ where: { email } });
 
-  // SECURITY: Always return a 200 success message, even if the email is not found.
-  // This prevents attackers from figuring out which emails are registered.
   if (!user) {
     return res.json({ message: 'If an account with that email exists, a reset link has been sent.' });
   }
 
-  // 1. Generate a secure random token
   const resetToken = crypto.randomBytes(32).toString('hex');
-  // 2. Hash the token before saving to DB (in case DB is compromised)
   const resetTokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
 
-  // 3. Save to user
   await prisma.user.update({
     where: { id: user.id },
     data: {
       resetPasswordToken: resetTokenHash,
-      resetPasswordExpires: new Date(Date.now() + 60 * 60 * 1000), // 1 hour from now
+      resetPasswordExpires: new Date(Date.now() + 60 * 60 * 1000),
     },
   });
 
-  // 4. Send the email
   const resetUrl = `${env.CLIENT_URL}/reset-password/${resetToken}`;
   
-  // If you have an email service set up, uncomment this:
-  // await sendEmail({
-  //   to: user.email,
-  //   subject: 'Reset your Kaventra password',
-  //   html: `<p>Click <a href="${resetUrl}">here</a> to reset your password. This link expires in 1 hour.</p>`,
-  // });
+  // 👇 THIS IS NOW UNCOMMENTED AND ACTIVE
+  await sendEmail({
+    to: user.email,
+    subject: 'Reset your Kaventra password',
+    html: `
+      <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2>Reset your password</h2>
+        <p>You requested a password reset for your Kaventra Technologies account.</p>
+        <p>Click the button below to set a new password. This link expires in 1 hour.</p>
+        <a href="${resetUrl}" style="display: inline-block; padding: 12px 24px; background-color: #4f46e5; color: white; text-decoration: none; border-radius: 8px; font-weight: bold; margin: 16px 0;">
+          Reset Password
+        </a>
+        <p style="color: #64748b; font-size: 14px;">If you didn't request this, you can safely ignore this email.</p>
+      </div>
+    `,
+  });
 
-  // For development: log it to the console so you can test it!
+  // Still log it to the console (helpful for debugging)
   console.log('\n--- PASSWORD RESET LINK ---');
   console.log(resetUrl);
   console.log('---------------------------\n');
@@ -111,16 +114,12 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   res.json({ message: 'If an account with that email exists, a reset link has been sent.' });
 });
 
-
-
 /* ---------- POST /auth/reset-password ---------- */
 export const resetPassword = asyncHandler(async (req, res) => {
   const { token, password } = req.body;
 
-  // 1. Hash the token the user provided to compare with the DB
   const resetTokenHash = crypto.createHash('sha256').update(token).digest('hex');
 
-  // 2. Find a user with this token AND check if it hasn't expired
   const user = await prisma.user.findFirst({
     where: {
       resetPasswordToken: resetTokenHash,
@@ -132,14 +131,12 @@ export const resetPassword = asyncHandler(async (req, res) => {
     return res.status(400).json({ message: 'Password reset token is invalid or has expired.' });
   }
 
-  // 3. Hash the new password
   const hashedPassword = await bcrypt.hash(password, 10);
 
-  // 4. Update the user's password and clear the reset token
   await prisma.user.update({
     where: { id: user.id },
     data: {
-      passwordHash: hashedPassword, // ✅ CORRECT FIELD NAME
+      passwordHash: hashedPassword,
       resetPasswordToken: null,
       resetPasswordExpires: null,
     },
