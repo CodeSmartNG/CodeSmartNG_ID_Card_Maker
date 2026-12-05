@@ -6,6 +6,8 @@ import {
   registerSchema,
   loginSchema,
   refreshSchema,
+  forgotPasswordSchema,  // 👈 Added
+  resetPasswordSchema,   // 👈 Added
 } from '../validations/auth.validation.js';
 import { authRateLimiter } from '../middleware/rateLimiter.js';
 
@@ -17,5 +19,9 @@ router.post('/refresh', validate(refreshSchema), ctrl.refresh);
 router.post('/logout', ctrl.logout);
 router.post('/logout-all', requireAuth, ctrl.logoutAll);
 router.get('/me', requireAuth, ctrl.me);
+
+// 👇 New password reset routes
+router.post('/forgot-password', authRateLimiter, validate(forgotPasswordSchema), ctrl.forgotPassword);
+router.post('/reset-password', authRateLimiter, validate(resetPasswordSchema), ctrl.resetPassword);
 
 export default router;
