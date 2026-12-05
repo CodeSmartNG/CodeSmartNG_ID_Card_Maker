@@ -2,7 +2,14 @@ import { ApiError } from '../utils/ApiError.js';
 import { logger } from '../config/logger.js';
 
 export const errorHandler = (err, req, res, next) => {
-  // If it's one of our known API errors (like 404, 401)
+  // 1. Log EVERYTHING first (so it shows up in Render logs)
+  logger.error(`Error on ${req.method} ${req.originalUrl}: ${err.message}`, {
+    stack: err.stack,
+    body: req.body,
+    code: err.code,
+  });
+
+  // 2. Known API errors
   if (err instanceof ApiError) {
     return res.status(err.statusCode).json({
       message: err.message,
@@ -10,17 +17,19 @@ export const errorHandler = (err, req, res, next) => {
     });
   }
 
-  // If it's a Prisma known error (like unique constraint violation)
+  // 3. Prisma unique constraint
   if (err.code === 'P2002') {
     return res.status(409).json({
       message: 'A record with this value already exists.',
     });
   }
 
-  // Log unhandled errors
-  logger.error({ err }, 'Unhandled error');
-
-  res.status(500).json({ message: 'Internal server error' });
+  // 4. Everything else
+  res.status(500).json({ 
+    message: 'Internal server error',
+    // Only show the real error in development
+    ...(process.env.NODE_ENV !== 'production' && { error: err.message, stack: err.stack }),
+  });
 };
 
 export const notFound = (req, res) => {
