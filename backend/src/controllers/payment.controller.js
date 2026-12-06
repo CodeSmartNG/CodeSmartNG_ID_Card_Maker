@@ -14,7 +14,7 @@ import { sendCardReadyEmail } from '../services/emailService.js';
    CONSTANTS
    ========================================================= */
 
-const CARD_PRICE_KOBO = 100_000; // ₦1,000
+const CARD_PRICE_KOBO = 50_000; // ✅ ₦500
 const CURRENCY = 'NGN';
 const PAYMENT_TTL_MS = 30 * 60 * 1000; // 30 min
 
@@ -178,8 +178,6 @@ export const retryCardGeneration = asyncHandler(async (req, res) => {
 
   if (!payment) throw new ApiError(404, 'Payment not found');
   if (payment.status !== 'SUCCESS') throw new ApiError(409, 'Only successful payments can trigger generation');
-  
-  // 👇 REMOVED the "Card already generated" check. Now it can overwrite the old PDF.
   if (payment.card.status === 'REVOKED') throw new ApiError(409, 'Card is revoked');
 
   try {
@@ -187,7 +185,7 @@ export const retryCardGeneration = asyncHandler(async (req, res) => {
       card: payment.card,
       member: payment.card.member,
       organization: payment.card.organization,
-      templateName: payment.card.organization.template || 'classic'
+      designJson: payment.card.designJson, // ✅ Uses the actual card design
     });
 
     await prisma.iDCard.update({
@@ -224,7 +222,7 @@ export const listPayments = asyncHandler(async (req, res) => {
             id: true,
             cardNumber: true,
             status: true,
-            pdfUrl: true, // 👈 Allows the frontend to show the Download button
+            pdfUrl: true,
             member: { select: { firstName: true, lastName: true, memberNumber: true } },
           },
         },
@@ -334,7 +332,7 @@ const finalizeSuccess = async (paymentId, paidAt = new Date()) => {
       card: result.payment.card,
       member: result.payment.card.member,
       organization: result.payment.card.organization,
-      templateName: result.payment.card.organization.template || 'classic'
+      designJson: result.payment.card.designJson, // ✅ Uses the actual card design
     });
 
     await prisma.iDCard.update({
@@ -344,15 +342,22 @@ const finalizeSuccess = async (paymentId, paidAt = new Date()) => {
     
     logger.info({ cardId: result.payment.cardId, pdfUrl }, '✅ PDF generated and saved');
 
-    // 👇 SEND THE EMAIL HERE
+    // 👇 SEND EMAIL (Wrapped in try/catch — doesn't crash PDF flow if it fails)
     if (result.payment.card.member.email) {
-      await sendCardReadyEmail({
+      const emailResult = await sendCardReadyEmail({
         to: result.payment.card.member.email,
         memberName: `${result.payment.card.member.firstName} ${result.payment.card.member.lastName}`,
         organizationName: result.payment.card.organization.name,
         cardNumber: result.payment.card.cardNumber,
         pdfUrl,
       });
+
+      if (!emailResult?.ok) {
+        logger.warn(
+          { reason: emailResult?.reason, memberEmail: result.payment.card.member.email },
+          '⚠️ Email failed but card was generated. User can still download from dashboard.'
+        );
+      }
     }
     
   } catch (err) {
