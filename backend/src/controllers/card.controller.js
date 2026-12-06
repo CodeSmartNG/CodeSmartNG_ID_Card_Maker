@@ -5,7 +5,7 @@ import { randomBytes } from 'crypto';
 
 /* ────────────── CREATE DRAFT ────────────── */
 export const createCard = asyncHandler(async (req, res) => {
-  const { memberId, template } = req.body;
+  const { memberId, template, designJson } = req.body; // 👈 Added designJson
   const organizationId = req.user.organizationId;
 
   if (!memberId) throw new ApiError(400, 'Member ID is required');
@@ -35,6 +35,7 @@ export const createCard = asyncHandler(async (req, res) => {
       status: 'DRAFT',
       memberId,
       organizationId,
+      designJson: designJson || null, // 👈 SAVES THE DESIGN
       // Automatically set expiry to 2 years from now
       expiresAt: new Date(new Date().setFullYear(new Date().getFullYear() + 2)),
     },
