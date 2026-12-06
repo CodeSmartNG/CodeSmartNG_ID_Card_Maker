@@ -27,7 +27,7 @@ export default function OrganizationProfile() {
 
   const handleLogoChange = ({ file, previewUrl }) => {
     setLogoFile(file);
-    if (previewUrl) setLogoPreview(previewUrl); // instant preview
+    if (previewUrl) setLogoPreview(previewUrl);
   };
 
   const handleSubmit = async (e) => {
@@ -35,7 +35,7 @@ export default function OrganizationProfile() {
     setSaving(true);
     
     try {
-      // 1. Convert empty strings to null (prevents Prisma unique constraint crashes)
+      // 1. Convert empty strings to null
       const payload = {
         name: form.name.trim() || null,
         email: form.email.trim() || null,
@@ -56,23 +56,32 @@ export default function OrganizationProfile() {
         const logoRes = await api.post('/organizations/me/logo', formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
-        // Use the LATEST org data (with the new logo)
         updatedOrg = logoRes.data.organization;
-        setLogoFile(null); // clear pending upload
+        setLogoFile(null);
       }
 
-      // 4. Update context — use the latest org data (has logo)
+      // 4. Update context
       setUser((prev) => ({ ...prev, organization: updatedOrg }));
-      
       toast.success('Organization updated successfully');
+      
     } catch (err) {
       console.error('Update error:', err.response?.data);
       
-      // Extract the specific Zod error message (not just the generic 500)
-      const zodErrors = err.response?.data?.errors;
-      const message = zodErrors?.[0]?.message 
-        || err.response?.data?.message 
-        || 'Failed to update organization';
+      // 👇 THIS IS THE FIX: It digs into the exact Zod validation error
+      let message = 'Failed to update organization';
+      const data = err.response?.data;
+      
+      if (data?.details?.fields) {
+        // Zod validation error format from your backend
+        const firstField = Object.keys(data.details.fields)[0];
+        message = `${firstField}: ${data.details.fields[firstField][0]}`;
+      } else if (data?.errors?.[0]?.message) {
+        // Alternative Zod format
+        message = data.errors[0].message;
+      } else if (data?.message) {
+        // Standard error
+        message = data.message;
+      }
       
       toast.error(message);
     } finally {
@@ -135,7 +144,6 @@ export default function OrganizationProfile() {
               </div>
               <div>
                 <label htmlFor="org-website" className="block text-sm font-semibold text-slate-700 mb-1">Website</label>
-                {/* ⚠️ type="text" instead of "url" — backend Zod handles validation */}
                 <input id="org-website" name="website" type="text" value={form.website} onChange={handleChange} disabled={saving} className={inputClass} placeholder="https://company.com" />
               </div>
             </div>
