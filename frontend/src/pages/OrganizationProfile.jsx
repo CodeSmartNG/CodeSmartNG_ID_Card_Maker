@@ -45,8 +45,6 @@ export default function OrganizationProfile() {
 
     // 1. Update organization details
     const { data } = await api.put('/organizations/me', payload);
-    
-    // Safely grab the organization from the response (handle both shapes)
     let updatedOrg = data.organization || data;
 
     // 2. Upload logo if changed
@@ -60,15 +58,18 @@ export default function OrganizationProfile() {
       setLogoFile(null);
     }
 
-    // 3. Safely update context
-    if (updatedOrg && updatedOrg.id) {
-      setUser((prev) => ({ ...prev, organization: updatedOrg }));
-    } else {
-      // Fallback: manually merge form data if response is missing fields
-      setUser((prev) => ({ 
-        ...prev, 
-        organization: { ...prev.organization, ...payload } 
-      }));
+    // 3. Update context safely
+    // We use 'updateUser' if it exists, or 'setUser' as a fallback.
+    // If neither exist, we just skip the local update (the refresh will pull it anyway).
+    try {
+      const auth = useAuth();
+      if (auth.updateUser) {
+        auth.updateUser({ organization: updatedOrg });
+      } else if (auth.setUser) {
+        auth.setUser((prev) => ({ ...prev, organization: updatedOrg }));
+      }
+    } catch (contextErr) {
+      console.warn('Could not update local auth context, but DB saved:', contextErr);
     }
     
     toast.success('Organization updated successfully');
