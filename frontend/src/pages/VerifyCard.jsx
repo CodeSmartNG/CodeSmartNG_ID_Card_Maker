@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import api from '../services/api'; // 👈 Use your axios service
+import api from '../services/api';
 import { BRAND } from '../config/brand';
 
 export default function VerifyCard() {
@@ -10,7 +10,6 @@ export default function VerifyCard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // ✅ Uses your api service (with VITE_API_URL already configured)
     api.get(`/verify/${id}`)
       .then(({ data }) => setData(data))
       .catch((err) => setError(err.response?.data?.message || 'Failed to verify ID card.'))
@@ -53,26 +52,51 @@ export default function VerifyCard() {
     );
   }
 
-  /* ── Success State ── */
+  /* ── Determine Status ── */
+  const isExpired = data?.card?.status === 'EXPIRED' || data?.valid === false;
+
+  const headerGradient = isExpired
+    ? 'from-amber-400 to-amber-600'
+    : 'from-emerald-400 to-emerald-600';
+
+  const headerText = isExpired ? 'Card Expired' : 'Valid ID Card';
+
+  const headerSubtext = isExpired
+    ? 'This ID card is no longer valid.'
+    : 'Authenticity cryptographically verified.';
+
+  const statusBadgeClass = isExpired
+    ? 'bg-amber-100 text-amber-700'
+    : 'bg-emerald-100 text-emerald-700';
+
+  const statusDotClass = isExpired ? 'bg-amber-500' : 'bg-emerald-500';
+
+  /* ── Success / Expired State ── */
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col items-center justify-center p-4 sm:p-6 font-sans">
       
       <div className="w-full max-w-md bg-white rounded-[2rem] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.1)] overflow-hidden relative">
         
-        {/* Top Emerald Header */}
-        <div className="bg-gradient-to-br from-emerald-400 to-emerald-600 p-8 text-center relative overflow-hidden">
+        {/* Top Header (dynamic color) */}
+        <div className={`bg-gradient-to-br ${headerGradient} p-8 text-center relative overflow-hidden`}>
           <div className="absolute -top-10 -right-10 w-32 h-32 bg-white/20 rounded-full blur-2xl"></div>
-          <div className="absolute -bottom-10 -left-10 w-24 h-24 bg-emerald-300/30 rounded-full blur-xl"></div>
+          <div className={`absolute -bottom-10 -left-10 w-24 h-24 ${isExpired ? 'bg-amber-300/30' : 'bg-emerald-300/30'} rounded-full blur-xl`}></div>
           
           <div className="relative z-10 flex justify-center mb-4">
             <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-md shadow-inner ring-4 ring-white/10">
-              <svg className="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-              </svg>
+              {isExpired ? (
+                <svg className="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+              ) : (
+                <svg className="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              )}
             </div>
           </div>
-          <h1 className="text-2xl font-extrabold text-white relative z-10 tracking-tight">Valid ID Card</h1>
-          <p className="text-emerald-50 text-sm mt-1 relative z-10 font-medium">Authenticity cryptographically verified.</p>
+          <h1 className="text-2xl font-extrabold text-white relative z-10 tracking-tight">{headerText}</h1>
+          <p className="text-white/90 text-sm mt-1 relative z-10 font-medium">{headerSubtext}</p>
         </div>
 
         {/* Body Content */}
@@ -127,8 +151,8 @@ export default function VerifyCard() {
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
                 <span className="text-xs font-bold uppercase tracking-wider">Status</span>
               </div>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-700 uppercase tracking-wide">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold ${statusBadgeClass} uppercase tracking-wide`}>
+                <span className={`w-2 h-2 rounded-full ${statusDotClass} animate-pulse`}></span>
                 {data?.card?.status}
               </span>
             </div>
