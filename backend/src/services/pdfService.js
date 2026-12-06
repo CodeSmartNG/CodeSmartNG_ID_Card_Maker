@@ -1,0 +1,221 @@
+import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
+import { format } from 'date-fns';
+
+// Standard CR80 ID Card size in points (3.375" x 2.125")
+const CARD_WIDTH = 243;
+const CARD_HEIGHT = 153;
+
+// Helper to convert hex to RGB
+const hexToRgb = (hex) => {
+  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || '#4f46e5');
+  return result
+    ? {
+        r: parseInt(result[1], 16) / 255,
+        g: parseInt(result[2], 16) / 255,
+        b: parseInt(result[3], 16) / 255,
+      }
+    : { r: 0.31, g: 0.27, b: 0.9 }; // fallback indigo
+};
+
+export const generateCardPdf = async ({ member, organization, card, designJson }) => {
+  const pdfDoc = await PDFDocument.create();
+  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+  const fontMono = await pdfDoc.embedFont(StandardFonts.Courier);
+
+  const primaryColor = hexToRgb(designJson?.front?.primaryColor || '#4f46e5');
+  const template = designJson?.front?.template || 'classic';
+
+  /* =========================================================
+     PAGE 1: FRONT OF CARD
+     ========================================================= */
+  const frontPage = pdfDoc.addPage([CARD_WIDTH, CARD_HEIGHT]);
+  const { width, height } = frontPage.getSize();
+
+  // Background
+  frontPage.drawRectangle({
+    x: 0,
+    y: 0,
+    width,
+    height,
+    color: rgb(1, 1, 1),
+  });
+
+  // Header bar
+  const headerHeight = 35;
+  frontPage.drawRectangle({
+    x: 0,
+    y: height - headerHeight,
+    width,
+    height: headerHeight,
+    color: template === 'classic' ? rgb(0.06, 0.09, 0.16) : rgb(primaryColor.r, primaryColor.g, primaryColor.b),
+  });
+
+  // Organization Name
+  frontPage.drawText(organization.name.toUpperCase(), {
+    x: 12,
+    y: height - 22,
+    size: 9,
+    font: fontBold,
+    color: rgb(1, 1, 1),
+  });
+
+  // Member Name
+  frontPage.drawText(`${member.firstName} ${member.lastName}`, {
+    x: 100,
+    y: height - 60,
+    size: 14,
+    font: fontBold,
+    color: rgb(0.06, 0.09, 0.16),
+  });
+
+  // Member Type
+  frontPage.drawText((member.memberType || 'MEMBER').toUpperCase(), {
+    x: 100,
+    y: height - 75,
+    size: 7,
+    font: fontBold,
+    color: rgb(primaryColor.r, primaryColor.g, primaryColor.b),
+  });
+
+  // Member Position
+  if (member.position) {
+    frontPage.drawText(member.position, {
+      x: 100,
+      y: height - 85,
+      size: 7,
+      font,
+      color: rgb(0.4, 0.4, 0.4),
+    });
+  }
+
+  // ID Number
+  frontPage.drawText('ID NUMBER', {
+    x: 100,
+    y: height - 100,
+    size: 5,
+    font: fontBold,
+    color: rgb(0.6, 0.6, 0.6),
+  });
+  frontPage.drawText(member.memberNumber, {
+    x: 100,
+    y: height - 110,
+    size: 9,
+    font: fontMono,
+    color: rgb(0.06, 0.09, 0.16),
+  });
+
+  // Photo Placeholder Box
+  frontPage.drawRectangle({
+    x: 15,
+    y: height - 105,
+    width: 70,
+    height: 65,
+    color: rgb(0.9, 0.9, 0.9),
+  });
+  frontPage.drawText('PHOTO', {
+    x: 38,
+    y: height - 72,
+    size: 6,
+    font,
+    color: rgb(0.5, 0.5, 0.5),
+  });
+
+  // Expiry
+  const expiryDate = card.expiresAt ? format(new Date(card.expiresAt), 'MM/yyyy') : 'N/A';
+  frontPage.drawText(`VALID UNTIL: ${expiryDate}`, {
+    x: 12,
+    y: 8,
+    size: 6,
+    font,
+    color: rgb(0.4, 0.4, 0.4),
+  });
+
+  /* =========================================================
+     PAGE 2: BACK OF CARD
+     ========================================================= */
+  const backPage = pdfDoc.addPage([CARD_WIDTH, CARD_HEIGHT]);
+
+  backPage.drawRectangle({
+    x: 0,
+    y: 0,
+    width,
+    height,
+    color: rgb(1, 1, 1),
+  });
+
+  // Header
+  backPage.drawRectangle({
+    x: 0,
+    y: height - headerHeight,
+    width,
+    height: headerHeight,
+    color: template === 'classic' ? rgb(0.06, 0.09, 0.16) : rgb(primaryColor.r, primaryColor.g, primaryColor.b),
+  });
+
+  backPage.drawText('TERMS & CONDITIONS', {
+    x: 12,
+    y: height - 22,
+    size: 8,
+    font: fontBold,
+    color: rgb(1, 1, 1),
+  });
+
+  // Terms Text
+  const termsText = designJson?.back?.terms || 
+    `This card remains the property of ${organization.name}. It must be presented upon request.`;
+  
+  backPage.drawText(termsText.substring(0, 100), {
+    x: 12,
+    y: height - 50,
+    size: 5,
+    font,
+    color: rgb(0.3, 0.3, 0.3),
+    maxWidth: width - 90,
+    lineHeight: 7,
+  });
+
+  // Signature Line
+  backPage.drawLine({
+    start: { x: 12, y: 30 },
+    end: { x: 90, y: 30 },
+    thickness: 1,
+    color: rgb(0.5, 0.5, 0.5),
+  });
+  backPage.drawText('AUTHORIZED SIGNATURE', {
+    x: 12,
+    y: 20,
+    size: 5,
+    font,
+    color: rgb(0.5, 0.5, 0.5),
+  });
+
+  // QR Code Placeholder Box
+  backPage.drawRectangle({
+    x: width - 80,
+    y: 20,
+    width: 60,
+    height: 60,
+    color: rgb(0.06, 0.09, 0.16),
+  });
+  backPage.drawText('QR', {
+    x: width - 55,
+    y: 48,
+    size: 10,
+    font: fontBold,
+    color: rgb(1, 1, 1),
+  });
+
+  // Footer
+  backPage.drawText(organization.website || 'www.company.com', {
+    x: 12,
+    y: 5,
+    size: 5,
+    font,
+    color: rgb(0.5, 0.5, 0.5),
+  });
+
+  // Save
+  const pdfBytes = await pdfDoc.save();
+  return Buffer.from(pdfBytes);
+};
