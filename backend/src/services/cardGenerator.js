@@ -93,7 +93,7 @@ export const generateCardPdf = async ({ member, organization, card, designJson }
       const isPng = member.photoUrl.toLowerCase().includes('.png');
       const image = isPng ? await pdfDoc.embedPng(photoBuffer) : await pdfDoc.embedJpg(photoBuffer);
       
-      frontPage.drawImage(image, { x: 15, y: height - 105, width: 70, height: 85 });
+      frontPage.drawImage(image, { x: 15, y: height - 130, width: 70, height: 85 });
       console.log('✅ [PDF] Photo embedded');
     } catch (err) {
       console.warn('⚠️ [PDF] Photo failed, using placeholder:', err.message);
