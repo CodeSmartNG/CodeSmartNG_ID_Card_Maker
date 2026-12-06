@@ -86,7 +86,7 @@ export const initializePayment = asyncHandler(async (req, res) => {
     });
   } catch (err) {
     await prisma.payment.update({ where: { id: payment.id }, data: { status: 'FAILED', metadata: { error: err.message } } });
-    logger.error({ err, reference }, 'Paystack initialize failed');
+    console.error('❌ Paystack initialize failed:', err);
     throw new ApiError(502, 'Payment gateway unavailable, please try again');
   }
 
@@ -113,7 +113,7 @@ export const verifyPayment = asyncHandler(async (req, res) => {
   const verified = await paystackService.verify(reference);
 
   if (verified.status !== 'success' || verified.amount !== payment.amount || verified.currency !== payment.currency) {
-    logger.warn({ reference, verified: verified.status }, 'Payment verification mismatch');
+    console.warn('⚠️ Payment verification mismatch', { reference, verified: verified.status });
     throw new ApiError(402, 'Payment not confirmed by gateway');
   }
 
@@ -135,7 +135,7 @@ export const paystackWebhook = async (req, res) => {
     const hashBuf = Buffer.from(hash, 'hex');
     
     if (sigBuf.length !== hashBuf.length || !crypto.timingSafeEqual(sigBuf, hashBuf)) {
-      logger.warn({ ip: req.ip }, 'Invalid webhook signature');
+      console.warn('⚠️ Invalid webhook signature from IP:', req.ip);
       return res.status(401).send('Invalid signature');
     }
 
@@ -146,11 +146,11 @@ export const paystackWebhook = async (req, res) => {
       case 'charge.success': await handleChargeSuccess(data); break;
       case 'charge.failed': await handleChargeFailed(data); break;
       case 'refund.processed': await handleRefundProcessed(data); break;
-      default: logger.info({ eventType }, 'Unhandled webhook event');
+      default: console.log('ℹ️ Unhandled webhook event:', eventType);
     }
     res.sendStatus(200);
   } catch (err) {
-    logger.error({ err }, 'Webhook handler error');
+    console.error('❌ Webhook handler error:', err);
     res.sendStatus(200);
   }
 };
@@ -181,12 +181,17 @@ export const retryCardGeneration = asyncHandler(async (req, res) => {
   if (payment.card.status === 'REVOKED') throw new ApiError(409, 'Card is revoked');
 
   try {
+    console.log('🎬 [RETRY] Generating PDF for card:', payment.card.id);
+    console.log('🎬 [RETRY] Design JSON:', JSON.stringify(payment.card.designJson));
+    
     const { pdfUrl } = await generateCardPdf({
       card: payment.card,
       member: payment.card.member,
       organization: payment.card.organization,
-      designJson: payment.card.designJson, // ✅ Uses the actual card design
+      designJson: payment.card.designJson,
     });
+
+    console.log('✅ [RETRY] PDF generated:', pdfUrl);
 
     await prisma.iDCard.update({
       where: { id: payment.card.id },
@@ -195,8 +200,11 @@ export const retryCardGeneration = asyncHandler(async (req, res) => {
 
     res.json({ message: 'Card generated successfully', cardId: payment.card.id, pdfUrl });
   } catch (err) {
-    logger.error({ err, cardId: payment.card.id }, 'Manual generation failed');
-    throw new ApiError(500, 'Failed to generate PDF');
+    // 👇 CRITICAL: Use console.error to see the REAL error
+    console.error('❌ [RETRY] PDF GENERATION FAILED:', err);
+    console.error('❌ [RETRY] Error message:', err.message);
+    console.error('❌ [RETRY] Error stack:', err.stack);
+    throw new ApiError(500, `PDF Error: ${err.message}`);
   }
 });
 
@@ -326,13 +334,13 @@ const finalizeSuccess = async (paymentId, paidAt = new Date()) => {
   if (!result.ok || result.reason !== 'new') return;
 
   try {
-    logger.info({ cardId: result.payment.cardId }, 'Synchronously generating PDF...');
+    console.log('🎬 [AUTO] Generating PDF for card:', result.payment.cardId);
     
     const { pdfUrl } = await generateCardPdf({
       card: result.payment.card,
       member: result.payment.card.member,
       organization: result.payment.card.organization,
-      designJson: result.payment.card.designJson, // ✅ Uses the actual card design
+      designJson: result.payment.card.designJson,
     });
 
     await prisma.iDCard.update({
@@ -340,9 +348,8 @@ const finalizeSuccess = async (paymentId, paidAt = new Date()) => {
       data: { status: 'GENERATED', pdfUrl },
     });
     
-    logger.info({ cardId: result.payment.cardId, pdfUrl }, '✅ PDF generated and saved');
+    console.log('✅ [AUTO] PDF generated:', pdfUrl);
 
-    // 👇 SEND EMAIL (Wrapped in try/catch — doesn't crash PDF flow if it fails)
     if (result.payment.card.member.email) {
       const emailResult = await sendCardReadyEmail({
         to: result.payment.card.member.email,
@@ -353,14 +360,14 @@ const finalizeSuccess = async (paymentId, paidAt = new Date()) => {
       });
 
       if (!emailResult?.ok) {
-        logger.warn(
-          { reason: emailResult?.reason, memberEmail: result.payment.card.member.email },
-          '⚠️ Email failed but card was generated. User can still download from dashboard.'
-        );
+        console.warn('⚠️ Email failed but card generated:', emailResult?.reason);
       }
     }
     
   } catch (err) {
-    logger.error({ err, cardId: result.payment.cardId }, '❌ PDF generation or Email sending failed');
+    // 👇 CRITICAL: Use console.error to see the REAL error
+    console.error('❌ [AUTO] PDF GENERATION FAILED:', err);
+    console.error('❌ [AUTO] Error message:', err.message);
+    console.error('❌ [AUTO] Error stack:', err.stack);
   }
 };
