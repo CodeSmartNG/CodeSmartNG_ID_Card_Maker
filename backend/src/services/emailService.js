@@ -7,13 +7,14 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 export const sendCardReadyEmail = async ({ to, memberName, organizationName, cardNumber, pdfUrl }) => {
   if (!to) {
     logger.warn('No email address provided for member. Skipping email.');
-    return;
+    return { ok: false, reason: 'no_email' };
   }
 
   try {
     const { data, error } = await resend.emails.send({
-      // ⚠️ IMPORTANT: Until you verify a custom domain on Resend, you MUST use onboarding@resend.dev
-      from: 'CodeSmartNG <onboarding@resend.dev>', 
+      // ⚠️ On Resend free tier, this must be onboarding@resend.dev UNTIL you verify a domain
+      // Once verified, change to: 'Kaventra <support@kaventra.com>'
+      from: 'Kaventra Technologies <onboarding@resend.dev>', 
       to: [to],
       subject: `Your ID Card is Ready - ${organizationName}`,
       html: `
@@ -41,7 +42,7 @@ export const sendCardReadyEmail = async ({ to, memberName, organizationName, car
           </div>
           
           <div style="text-align: center; margin-top: 30px; color: #94a3b8; font-size: 12px;">
-            <p>© ${new Date().getFullYear()} CodeSmartNG. All rights reserved.</p>
+            <p>© ${new Date().getFullYear()} Kaventra Technologies. All rights reserved.</p>
             <p>If the button doesn't work, copy this link: <br/> <a href="${pdfUrl}" style="color: #6366f1;">${pdfUrl}</a></p>
           </div>
         </div>
@@ -49,12 +50,14 @@ export const sendCardReadyEmail = async ({ to, memberName, organizationName, car
     });
 
     if (error) {
-      logger.error({ error }, 'Failed to send email via Resend');
-      return;
+      logger.error({ error, to }, 'Failed to send email via Resend');
+      return { ok: false, reason: error.message };
     }
 
     logger.info({ emailId: data.id, to }, '✅ Email sent successfully');
+    return { ok: true, emailId: data.id };
   } catch (err) {
-    logger.error({ err }, 'Email service crashed');
+    logger.error({ err, to }, 'Email service crashed');
+    return { ok: false, reason: err.message };
   }
 };
