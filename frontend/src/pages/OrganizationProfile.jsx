@@ -31,63 +31,66 @@ export default function OrganizationProfile() {
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
-    setSaving(true);
+  e.preventDefault();
+  setSaving(true);
+  
+  try {
+    const payload = {
+      name: form.name.trim() || null,
+      email: form.email.trim() || null,
+      phone: form.phone.trim() || null,
+      address: form.address.trim() || null,
+      website: form.website.trim() || null,
+    };
+
+    // 1. Update organization details
+    const { data } = await api.put('/organizations/me', payload);
     
-    try {
-      // 1. Convert empty strings to null
-      const payload = {
-        name: form.name.trim() || null,
-        email: form.email.trim() || null,
-        phone: form.phone.trim() || null,
-        address: form.address.trim() || null,
-        website: form.website.trim() || null,
-      };
+    // Safely grab the organization from the response (handle both shapes)
+    let updatedOrg = data.organization || data;
 
-      // 2. Update organization details
-      let updatedOrg = null;
-      const { data } = await api.put('/organizations/me', payload);
-      updatedOrg = data.organization;
-      
-      // 3. Upload logo if changed
-      if (logoFile) {
-        const formData = new FormData();
-        formData.append('logo', logoFile);
-        const logoRes = await api.post('/organizations/me/logo', formData, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        });
-        updatedOrg = logoRes.data.organization;
-        setLogoFile(null);
-      }
-
-      // 4. Update context
-      setUser((prev) => ({ ...prev, organization: updatedOrg }));
-      toast.success('Organization updated successfully');
-      
-    } catch (err) {
-      console.error('Update error:', err.response?.data);
-      
-      // 👇 THIS IS THE FIX: It digs into the exact Zod validation error
-      let message = 'Failed to update organization';
-      const data = err.response?.data;
-      
-      if (data?.details?.fields) {
-        // Zod validation error format from your backend
-        const firstField = Object.keys(data.details.fields)[0];
-        message = `${firstField}: ${data.details.fields[firstField][0]}`;
-      } else if (data?.errors?.[0]?.message) {
-        // Alternative Zod format
-        message = data.errors[0].message;
-      } else if (data?.message) {
-        // Standard error
-        message = data.message;
-      }
-      
-      toast.error(message);
-    } finally {
-      setSaving(false);
+    // 2. Upload logo if changed
+    if (logoFile) {
+      const formData = new FormData();
+      formData.append('logo', logoFile);
+      const logoRes = await api.post('/organizations/me/logo', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      updatedOrg = logoRes.data.organization || logoRes.data;
+      setLogoFile(null);
     }
-  };
+
+    // 3. Safely update context
+    if (updatedOrg && updatedOrg.id) {
+      setUser((prev) => ({ ...prev, organization: updatedOrg }));
+    } else {
+      // Fallback: manually merge form data if response is missing fields
+      setUser((prev) => ({ 
+        ...prev, 
+        organization: { ...prev.organization, ...payload } 
+      }));
+    }
+    
+    toast.success('Organization updated successfully');
+    
+  } catch (err) {
+    console.error('Update error:', err.response?.data || err);
+    
+    let message = 'Failed to update organization';
+    const data = err.response?.data;
+    
+    if (data?.details?.fields) {
+      const firstField = Object.keys(data.details.fields)[0];
+      message = `${firstField}: ${data.details.fields[firstField][0]}`;
+    } else if (data?.message) {
+      message = data.message;
+    }
+    
+    toast.error(message);
+  } finally {
+    setSaving(false);
+  }
+};
 
   const inputClass = "w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition disabled:bg-slate-50 disabled:cursor-not-allowed";
 
