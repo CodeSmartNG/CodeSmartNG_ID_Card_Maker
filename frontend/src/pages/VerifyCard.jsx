@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import axios from 'axios';
+import api from '../services/api'; // 👈 Use your axios service
+import { BRAND } from '../config/brand';
 
 export default function VerifyCard() {
   const { id } = useParams();
@@ -9,9 +10,8 @@ export default function VerifyCard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-    
-    axios.get(`${API_URL}/verify/${id}`)
+    // ✅ Uses your api service (with VITE_API_URL already configured)
+    api.get(`/verify/${id}`)
       .then(({ data }) => setData(data))
       .catch((err) => setError(err.response?.data?.message || 'Failed to verify ID card.'))
       .finally(() => setLoading(false));
@@ -37,7 +37,7 @@ export default function VerifyCard() {
   if (error) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 p-6 font-sans">
-        <div className="w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden border-t-8 border-red-500 animate-fade-in text-center p-8">
+        <div className="w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden border-t-8 border-red-500 text-center p-8">
           <div className="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-6">
             <svg className="w-10 h-10 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
@@ -57,11 +57,10 @@ export default function VerifyCard() {
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col items-center justify-center p-4 sm:p-6 font-sans">
       
-      <div className="w-full max-w-md bg-white rounded-[2rem] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.1)] overflow-hidden relative animate-slide-up">
+      <div className="w-full max-w-md bg-white rounded-[2rem] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.1)] overflow-hidden relative">
         
         {/* Top Emerald Header */}
         <div className="bg-gradient-to-br from-emerald-400 to-emerald-600 p-8 text-center relative overflow-hidden">
-          {/* Decorative background elements */}
           <div className="absolute -top-10 -right-10 w-32 h-32 bg-white/20 rounded-full blur-2xl"></div>
           <div className="absolute -bottom-10 -left-10 w-24 h-24 bg-emerald-300/30 rounded-full blur-xl"></div>
           
@@ -79,7 +78,6 @@ export default function VerifyCard() {
         {/* Body Content */}
         <div className="p-6 sm:p-8">
           
-          {/* Member Info */}
           <div className="flex flex-col items-center text-center -mt-14 mb-8 relative z-20">
             <div className="p-1.5 bg-white rounded-2xl shadow-lg">
               {data?.member?.photoUrl ? (
@@ -98,7 +96,6 @@ export default function VerifyCard() {
             </p>
           </div>
 
-          {/* Data Table */}
           <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200/60 shadow-inner space-y-4">
             
             <div className="flex items-center justify-between border-b border-slate-200/60 pb-3">
@@ -143,7 +140,7 @@ export default function VerifyCard() {
         <div className="bg-slate-50 border-t border-slate-200 py-4 px-6 text-center">
           <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center justify-center gap-1">
             <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" /></svg>
-            Secured by CodeSmartNG
+            Secured by {BRAND.name}
           </p>
         </div>
 
