@@ -15,4 +15,6 @@ router.put('/me', validate(updateOrganizationSchema), ctrl.updateOrganization);
 
 router.post('/me/logo', upload.single('logo'), ctrl.uploadLogo);
 
+
+router.post('/me/signature', upload.single('signature'), ctrl.uploadSignature); // 👈 ADD THIS
 export default router;
