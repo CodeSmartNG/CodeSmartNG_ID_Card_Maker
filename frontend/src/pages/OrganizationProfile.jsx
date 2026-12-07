@@ -5,7 +5,8 @@ import api from '../services/api';
 import ImageUploader from '../components/members/ImageUploader';
 
 export default function OrganizationProfile() {
-  const { user, setUser } = useAuth();
+  // ✅ Hooks MUST be called at the top level
+  const { user, setUser, updateUser } = useAuth(); 
   const toast = useToast();
   
   const [form, setForm] = useState({
@@ -18,6 +19,10 @@ export default function OrganizationProfile() {
   
   const [logoFile, setLogoFile] = useState(null);
   const [logoPreview, setLogoPreview] = useState(user?.organization?.logoUrl || null);
+  
+  const [signatureFile, setSignatureFile] = useState(null);
+  const [signaturePreview, setSignaturePreview] = useState(user?.organization?.signatureUrl || null);
+  
   const [saving, setSaving] = useState(false);
 
   const handleChange = (e) => {
@@ -30,68 +35,77 @@ export default function OrganizationProfile() {
     if (previewUrl) setLogoPreview(previewUrl);
   };
 
+  const handleSignatureChange = ({ file, previewUrl }) => {
+    setSignatureFile(file);
+    if (previewUrl) setSignaturePreview(previewUrl);
+  };
+
   const handleSubmit = async (e) => {
-  e.preventDefault();
-  setSaving(true);
-  
-  try {
-    const payload = {
-      name: form.name.trim() || null,
-      email: form.email.trim() || null,
-      phone: form.phone.trim() || null,
-      address: form.address.trim() || null,
-      website: form.website.trim() || null,
-    };
-
-    // 1. Update organization details
-    const { data } = await api.put('/organizations/me', payload);
-    let updatedOrg = data.organization || data;
-
-    // 2. Upload logo if changed
-    if (logoFile) {
-      const formData = new FormData();
-      formData.append('logo', logoFile);
-      const logoRes = await api.post('/organizations/me/logo', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      updatedOrg = logoRes.data.organization || logoRes.data;
-      setLogoFile(null);
-    }
-
-    // 3. Update context safely
-    // We use 'updateUser' if it exists, or 'setUser' as a fallback.
-    // If neither exist, we just skip the local update (the refresh will pull it anyway).
+    e.preventDefault();
+    setSaving(true);
+    
     try {
-      const auth = useAuth();
-      if (auth.updateUser) {
-        auth.updateUser({ organization: updatedOrg });
-      } else if (auth.setUser) {
-        auth.setUser((prev) => ({ ...prev, organization: updatedOrg }));
+      const payload = {
+        name: form.name.trim() || null,
+        email: form.email.trim() || null,
+        phone: form.phone.trim() || null,
+        address: form.address.trim() || null,
+        website: form.website.trim() || null,
+      };
+
+      // 1. Update organization details
+      const { data } = await api.put('/organizations/me', payload);
+      let updatedOrg = data.organization || data;
+
+      // 2. Upload logo if changed
+      if (logoFile) {
+        const formData = new FormData();
+        formData.append('logo', logoFile);
+        const logoRes = await api.post('/organizations/me/logo', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        updatedOrg = logoRes.data.organization || logoRes.data;
+        setLogoFile(null);
       }
-    } catch (contextErr) {
-      console.warn('Could not update local auth context, but DB saved:', contextErr);
+
+      // 3. Upload signature if changed
+      if (signatureFile) {
+        const formData = new FormData();
+        formData.append('signature', signatureFile);
+        const sigRes = await api.post('/organizations/me/signature', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        updatedOrg = sigRes.data.organization || sigRes.data;
+        setSignatureFile(null);
+      }
+
+      // 4. Update context safely
+      if (updateUser) {
+        updateUser({ organization: updatedOrg });
+      } else if (setUser) {
+        setUser((prev) => ({ ...prev, organization: updatedOrg }));
+      }
+      
+      toast.success('Organization updated successfully');
+      
+    } catch (err) {
+      console.error('Update error:', err.response?.data || err);
+      
+      let message = 'Failed to update organization';
+      const data = err.response?.data;
+      
+      if (data?.details?.fields) {
+        const firstField = Object.keys(data.details.fields)[0];
+        message = `${firstField}: ${data.details.fields[firstField][0]}`;
+      } else if (data?.message) {
+        message = data.message;
+      }
+      
+      toast.error(message);
+    } finally {
+      setSaving(false);
     }
-    
-    toast.success('Organization updated successfully');
-    
-  } catch (err) {
-    console.error('Update error:', err.response?.data || err);
-    
-    let message = 'Failed to update organization';
-    const data = err.response?.data;
-    
-    if (data?.details?.fields) {
-      const firstField = Object.keys(data.details.fields)[0];
-      message = `${firstField}: ${data.details.fields[firstField][0]}`;
-    } else if (data?.message) {
-      message = data.message;
-    }
-    
-    toast.error(message);
-  } finally {
-    setSaving(false);
-  }
-};
+  };
 
   const inputClass = "w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition disabled:bg-slate-50 disabled:cursor-not-allowed";
 
@@ -106,10 +120,11 @@ export default function OrganizationProfile() {
       <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-10">
         <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-10">
           
-          {/* Left Column: Logo */}
+          {/* Left Column: Logo & Signature */}
           <div className="md:col-span-1 flex flex-col items-center md:items-start border-r border-slate-100 pr-0 md:pr-10">
-            <label className="block text-sm font-bold text-slate-700 mb-4">Company Logo</label>
             
+            {/* Logo Section */}
+            <label className="block text-sm font-bold text-slate-700 mb-4">Company Logo</label>
             <div className="w-40 h-40 bg-slate-50 border-2 border-dashed border-slate-300 rounded-2xl overflow-hidden flex items-center justify-center mb-4">
               {logoPreview ? (
                 <img src={logoPreview} alt="Logo" className="w-full h-full object-contain p-2" />
@@ -117,13 +132,27 @@ export default function OrganizationProfile() {
                 <span className="text-slate-400 font-medium">No Logo</span>
               )}
             </div>
-
-            <div className="w-full">
+            <div className="w-full mb-2">
                <ImageUploader onChange={handleLogoChange} disabled={saving} />
             </div>
-            
-            <p className="text-xs text-slate-400 mt-2 text-center md:text-left">
+            <p className="text-xs text-slate-400 mb-8 text-center md:text-left">
               This logo will appear on all your generated ID cards.
+            </p>
+
+            {/* Signature Section */}
+            <label className="block text-sm font-bold text-slate-700 mb-4">Authorized Signature</label>
+            <div className="w-40 h-24 bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl overflow-hidden flex items-center justify-center mb-4">
+              {signaturePreview ? (
+                <img src={signaturePreview} alt="Signature" className="w-full h-full object-contain p-2" />
+              ) : (
+                <span className="text-slate-400 font-medium text-sm">No Signature</span>
+              )}
+            </div>
+            <div className="w-full">
+               <ImageUploader onChange={handleSignatureChange} disabled={saving} />
+            </div>
+            <p className="text-xs text-slate-400 mt-2 text-center md:text-left">
+              Upload a transparent PNG of your signature to appear on the back of the card.
             </p>
           </div>
 
