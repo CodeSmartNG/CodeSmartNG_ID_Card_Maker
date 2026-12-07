@@ -62,6 +62,7 @@ model Organization {
   name         String
   slug         String       @unique
   logoUrl      String?
+  signatureUrl String?      
   address      String?
   phone        String?
   email        String?
