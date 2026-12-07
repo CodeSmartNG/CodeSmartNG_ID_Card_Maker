@@ -64,3 +64,25 @@ export const uploadLogo = asyncHandler(async (req, res) => {
     throw err;
   }
 });
+
+export const uploadSignature = asyncHandler(async (req, res) => {
+  if (!req.file) return res.status(400).json({ message: 'No signature uploaded' });
+  
+  try {
+    const signatureUrl = await uploadMemberPhoto(
+      req.file.buffer, 
+      req.file.originalname, 
+      `sig-${req.user.organizationId}` // unique prefix
+    );
+
+    const organization = await prisma.organization.update({
+      where: { id: req.user.organizationId },
+      data: { signatureUrl },
+    });
+
+    res.json({ organization });
+  } catch (err) {
+    logger.error({ err, organizationId: req.user.organizationId }, 'Signature upload failed');
+    throw err;
+  }
+});
