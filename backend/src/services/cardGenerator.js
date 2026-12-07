@@ -83,7 +83,7 @@ export const generateCardPdf = async ({ member, organization, card, designJson }
     });
   }
 
-  // 👇 REAL PHOTO (with safety fallback)
+  // REAL PHOTO (with safety fallback)
   if (member.photoUrl && member.photoUrl.startsWith('http')) {
     try {
       const photoResponse = await fetch(member.photoUrl);
@@ -140,7 +140,30 @@ export const generateCardPdf = async ({ member, organization, card, designJson }
   });
   backPage.drawText('AUTHORIZED SIGNATURE', { x: 12, y: 20, size: 5, font, color: rgb(0.5, 0.5, 0.5) });
 
-  // 👇 REAL QR CODE (with safety fallback)
+  // 👇 REAL SIGNATURE (with safety fallback)
+  if (organization.signatureUrl && organization.signatureUrl.startsWith('http')) {
+    try {
+      const sigResponse = await fetch(organization.signatureUrl);
+      if (!sigResponse.ok) throw new Error('Signature fetch failed');
+      
+      const sigBuffer = await sigResponse.arrayBuffer();
+      const isPng = organization.signatureUrl.toLowerCase().includes('.png');
+      const sigImage = isPng ? await pdfDoc.embedPng(sigBuffer) : await pdfDoc.embedJpg(sigBuffer);
+      
+      // Draw the signature right above the line (y: 30)
+      backPage.drawImage(sigImage, { 
+        x: 15,     // Slight indent from the left
+        y: 32,     // Right on top of the line
+        width: 70, // Width of signature
+        height: 20, // Height of signature
+      });
+      console.log('✅ [PDF] Signature embedded');
+    } catch (err) {
+      console.warn('⚠️ [PDF] Signature failed to load:', err.message);
+    }
+  }
+
+  // REAL QR CODE (with safety fallback)
   try {
     const qrBuffer = await generateQrBuffer(card.verificationId);
     const qrImage = await pdfDoc.embedPng(qrBuffer);
