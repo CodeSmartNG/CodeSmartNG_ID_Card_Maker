@@ -72,7 +72,7 @@ export default function Register() {
 
           <div>
             <label htmlFor="organizationName" className="block text-sm font-semibold text-slate-700 mb-1.5">
-              Organization Name
+              Organization Name or School Name
             </label>
             <input
               id="organizationName"
